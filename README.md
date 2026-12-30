@@ -1,109 +1,149 @@
-# Database System Installation for DS 6001
-Docker compose files for launching MySQL, PostGreSQL, and MongoDB with associated settings. Intended to assist students in DS 6001 at the University of Virginia with installing DB systems
+# Docker Databases
 
-## Instructions for setting up the environment the first time
+My reusable setup for running three databases on my own laptop with one command.
 
-**Step 1**: Find and open the terminal on your computer. On Mac, click on the magnifying glass in the top right corner of the screen and type "Terminal". On Windows, search for an application called "Windows Powershell".
+## What this does
 
-**Step 2**: If you are using this approach, you must be willing to save all of your work for this course in one folder (although you may create sub-folders inside this folder if you want). The folder will be named "ds6001databases", and the following steps will download it for you -- don't create it yourself. First, decide on a location where you want this folder to download and copy the file path. Then inside the terminal, move inside this directory by typing
-```
-cd \path\to\location
-```
-where you need to replace `\path\to\location\` with the appropriate folder address for your system. 
+Installing MySQL, PostgreSQL and MongoDB one by one is a pain. This repo has a file called `compose.yaml` that tells Docker to download and run all three for me.
 
-**Step 3**: Use git to download the contents of this repository to your own computer by typing
 ```
-git clone https://github.com/jkropko/ds6001databases
-```
-If you receive an error that `git` is not recognized on your computer, see the installation instructions for the git version control system here: https://git-scm.com/book/en/v2/Getting-Started-Installing-Git
-
-**Step 4**: The "ds6001databases" folder is now downloaded, but to work inside this folder, type
-```
-cd ds6001databases
-``` 
-
-**Step 5**: Install the packages you need (they are all listed in the requirements.txt file) by typing: 
-```
-pip install -r requirements.txt
+   My Python code / Jupyter / VS Code
+                  |
+              localhost
+     _____________|_____________
+    |             |             |
+  MySQL       PostgreSQL     MongoDB
+  :3306         :5432         :27017
+    |             |             |
+ mysqldata   postgresdata   mongodata     <- my saved data
 ```
 
-**Step 6**: Create an ".env" file to store your passwords, API keys, and other sensitive information. On a Mac, open a new terminal or a new tab, make sure the working directory is still the "ds6001databases" folder. Then type
+Each database runs in its own container, but my code talks to them as if they were installed normally.
+
+## Docker words in plain English
+
+| Word | What it means | Think of it as |
+|---|---|---|
+| **Image** | The downloaded software | An installer |
+| **Container** | A running copy of an image | The app while it's open |
+| **Volume** | Where my data is saved | The fridge: the food stays when the kitchen closes |
+| **Port** | The number my code uses to find a database | An apartment number |
+| **Compose** | Starts everything together | A composer getting all the instruments to play |
+
+## Which database do I use?
+
+| Database | Good for |
+|---|---|
+| **PostgreSQL** | My default. Tables, SQL and analysis |
+| **MySQL** | Also tables and SQL. Good when a job or project uses it |
+| **MongoDB** | Data that isn't neat rows and columns, like JSON from an API |
+
+## What's in here
+
+| File | What it's for |
+|---|---|
+| `compose.yaml` | The recipe that sets up all three databases |
+| `requirements.txt` | Python packages for connecting to them |
+| `db_tests.ipynb` | Checks that all three connections work |
+| `data/` | Practice NBA data from the 2025-26 season |
+| `.env` | My passwords. Only on my laptop, never on GitHub |
+
+**The practice data** (these files are *not* loaded into the databases automatically):
+
+| File | One row is | Rows |
+|---|---|---|
+| `teams.csv` | a team | 30 |
+| `players.csv` | a player | 582 |
+| `games.csv` | a game | 1,322 |
+| `team_game.csv` | one team's stats in one game | 2,644 |
+| `player_game.csv` | one player's stats in one game | 28,716 |
+
+They join together using `game_id`, `team_id` and `player_id`. In `games.csv`, the team columns are `home_team_id` and `away_team_id`.
+
+## First-time setup
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and open it.
+2. In a terminal, go to this folder and install the Python packages:
+   ```
+   pip install -r requirements.txt
+   ```
+3. Create a file named `.env` in this folder. Pick my own passwords, and avoid symbols like `@` and `#`:
+   ```
+   POSTGRES_PASSWORD=choose_a_password
+   MYSQL_ROOT_PASSWORD=choose_a_password
+   MYSQL_DATABASE=db
+   MONGO_INITDB_ROOT_USERNAME=mongo
+   MONGO_INITDB_ROOT_PASSWORD=choose_a_password
+   ```
+4. Start everything with `docker compose up -d`.
+5. Run every cell in `db_tests.ipynb`. No errors means it works.
+
+## Everyday use
+
+Open Docker Desktop first, then run these from this folder:
+
+| I want to... | Command |
+|---|---|
+| Start the databases | `docker compose up -d` |
+| See what's running | `docker compose ps` |
+| See error messages | `docker compose logs` |
+| Stop, keep my data | `docker compose down` |
+| **Delete all my data** | `docker compose down -v` |
+
+> **Remember:** the `-v` stands for volumes, but think "**v**anish."
+
+## Connecting
+
+The host is always `localhost`.
+
+| Database | Port | Username | Password (from `.env`) |
+|---|---|---|---|
+| MySQL | 3306 | `root` | `MYSQL_ROOT_PASSWORD` |
+| PostgreSQL | 5432 | `postgres` | `POSTGRES_PASSWORD` |
+| MongoDB | 27017 | `mongo` | `MONGO_INITDB_ROOT_PASSWORD` |
+
+PostgreSQL example:
+
+```python
+import os
+import dotenv
+import psycopg
+
+dotenv.load_dotenv()
+
+conn = psycopg.connect(
+    host="localhost",
+    port=5432,
+    user="postgres",
+    password=os.getenv("POSTGRES_PASSWORD"),
+)
 ```
-touch .env
+
+## Starting a new project
+
+I don't need a new repo or new containers each time. I can make a new database inside the one that's already running. Using the connection above:
+
+```python
+conn.autocommit = True
+conn.execute("CREATE DATABASE my_new_project")
 ```
-On Windows, open Notepad and create a new document. Then click FILE -> Save AS. Under File as Type select "All files". Click through the file window to your "ds6001databases" folder, and save the file as `.env` (it begins with the period, and contains no spaces)
 
-**Step 7**: Open the `.env` file. On Windows, your file should be open already as a result of Step 5, and on Mac type `open .env`. Inside the .env file, paste the following
-```
-POSTGRES_PASSWORD=password1
-MONGO_INITDB_ROOT_PASSWORD=password2
-MYSQL_ROOT_PASSWORD=password3
-mongo_init_db=mongodb
-MYSQL_DATABASE=db
-MONGO_INITDB_ROOT_USERNAME=mongo
-```
-On the first three lines, change `password1`, `password2`, and `password3` to anything you like (but please do not use the @ symbol as that causes problems for some packages). Leave the 4th, 5th, and 6th lines alone. Then SAVE the .env file.
+Then I add `dbname="my_new_project"` when I connect.
 
-**Step 8**: Download and install the Docker desktop client for your operating system, here: https://www.docker.com/products/docker-desktop/. Once the Docker desktop is installed, open it on your local computer. 
+## If something breaks
 
-**Step 9**: In the terminal, type
-```
-docker compose up
-```
-If successful, you will see a large amount of output from JupyterLab, MySQL, PostgreSQL, and Mongo. If you see a "docker daemon" error, then double-check that the Docker desktop client is running.
+- **"Docker daemon" error:** Docker Desktop isn't open.
+- **Port already in use:** another copy of that database is running on my laptop.
+- **Wrong password after editing `.env`:** the old password is saved in the volume. Changing `.env` doesn't change it.
+- **My data disappeared:** I may have renamed this folder. Docker labels volumes using the folder name, so a new name means new, empty volumes. The old ones should still show up in `docker volume ls`.
+- **A database won't start after an update:** the images use `latest`, so a new version may not open old data. Don't delete the volume. Check the logs first.
 
-**Step 10**: Launch JupyterLab, VS Code, or another Python IDE on your computer. 
+This is for learning and projects on my own laptop, not for a live website or private data.
 
-**Step 11**: Open the `db_tests.ipynb` file. This notebook contains code that will check whether the MySQL, PostgreSQL, and MongoDB database systems we will explore in this course are operating as expected. Run all cells in this notebook. If there are errors, contact the instructor or see the Troubleshooting section below.
+## Origins
 
-**Step 12**: Return to the terminal where you previously typed `docker compose up`. Press CONTROL + C to stop the container. Then type
-```
-docker compose down
-```
-to remove the extra volumes and networks Docker had built and free up that space on your computer.
+This started as [ds6001databases](https://github.com/jkropko/ds6001databases), created by [jkropko](https://github.com/jkropko) (Dr. Kropko) for DS 6001 at the University of Virginia. I used it when I took the course in Fall 2026.
 
-If steps 1 through 11 all ran as expected, then congratulations, you are all set with the environment and you are ready to start using it in class. 
+The Docker setup, the test notebook and the original instructions are his work. I added the NBA data files during the course, then renamed the repo and rewrote this README so I can use the setup for my own projects.
 
-## Instructions for using the environment each time
-
-**Step 1**: Open your terminal. On Mac, click on the magnifying glass in the top right corner of the screen and type "Terminal". On Windows, search for an application called "Windows Powershell".
-
-**Step 2**: Navigate to the "ds6001databases" folder on your computer by typing
-```
-cd \path\to\location\ds6001databases
-```
-where you need to replace `\path\to\location\` with the appropriate folder address for your system. 
-
-**Step 3**: Make sure the Docker desktop client is running, and get the latest versions of each container by typing
-```
-docker compose pull
-```
-Then type 
-```
-docker compose up
-```
-If successful, you will see a large amount of output from MySQL, PostgreSQL, and Mongo. If you see a "docker daemon" error, then double-check that the Docker desktop client is running.
-
-**Step 4**: Work within JupyterLab, VS Code, or another Python IDE as you would do normally.
-
-**Step 5**: When using `mysql.connector`, `psycopg`, `pymongo`, or `sqlalchemy` to connect to one of the running database systems, use `localhost` for the host name, and use the following usernames, passwords, and ports for accessing the DB server:
-
-* For MySQL, the user should be `root`, the password should be your environmental variable named `MYSQL_ROOT_PASSWORD`, and the port should be 3306.
-
-* For PostgreSQL, the user should be `postgres`, the password should be your environmental variable named `POSTGRES_PASSWORD`, and the port should be 5432.
-
-* For MongoDB, the user should be your environmental variable `MONGO_INITDB_ROOT_USERNAME`, the password should be your environmental variable named `MONGO_INITDB_ROOT_PASSWORD`, and the port should be 27017.
-
-**Step 6**: When you are done working, return to the terminal where you previously typed `docker compose up`. Press CONTROL + C to stop the containers. Then type
-```
-docker compose down
-```
-to remove the extra volumes and networks Docker had built and free up that space on your computer.
-
-## Troubleshooting
-
-* If `db_tests.ipynb` returns errors, it may be because you have an older, local installation of MySQL, PostgreSQL, or MongoDB running on your computer. Find these local installations and uninstall them (unless you have important data stored there)
-
-* If you are seeing authentication errors when running the cells in `db_tests.ipynb` it might be either because you changed your passwords, or used special characters such as @ and # in your passwords (which are understood differently by Python). If you changed your passwords, the old passwords may still be cached in the attached volumes, so open the Docker Desktop client, click on Volumes, and delete the volumes attached to MySQL, PostgreSQL, and Mongo. Then retry `docker compose up`.
-
-* If you used special characters in your passwords, try deleting these characters, then open the Docker Desktop client, click on Volumes, and delete the volumes attached to MySQL, PostgreSQL, and Mongo. Then retry `docker compose up`.
+The original is under the MIT License, copyright (c) 2024 jkropko. See [LICENSE](LICENSE).
